@@ -1,0 +1,47 @@
+# Baldota AI Security Surveillance Platform - full stack.
+#
+#   docker compose up --build
+#
+# That single command brings up PostgreSQL and the application. The app creates
+# its own database, every table and all seed data on startup, so a brand-new
+# server needs no manual database work at all.
+#
+# Requires a .env file in this directory (copy .env.example).
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-AI_SECURITY_DB}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASS:?DB_PASS must be set in .env}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      # Bound to localhost only: the database must not become reachable from the
+      # wider plant network just because the host has a routable address.
+      - "127.0.0.1:${DB_EXPOSED_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-AI_SECURITY_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      # Override the host so the same .env works for both local and Docker runs.
+      DB_HOST: db
+      DB_PORT: "5432"
+    ports:
+      - "${APP_PORT:-8000}:8000"
+
+volumes:
+  pgdata:

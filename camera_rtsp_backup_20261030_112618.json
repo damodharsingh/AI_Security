@@ -1,0 +1,127 @@
+[
+  {
+    "camera_id": 1,
+    "camera_name": "Gate 1",
+    "rtsp_url": "rtsp://guest:Corp@2025@10.10.2.196:554/stream1"
+  },
+  {
+    "camera_id": 2,
+    "camera_name": "PP1",
+    "rtsp_url": "rtsp://admin:Imagic_206@10.90.0.27:554/video/live?channel=1&subtype=0"
+  },
+  {
+    "camera_id": 8,
+    "camera_name": "Garden",
+    "rtsp_url": "rtsp://admin:Admin@123@10.10.2.202:554/stream1"
+  },
+  {
+    "camera_id": 14,
+    "camera_name": "Camera 1",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.196:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 15,
+    "camera_name": "Camera 2",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.197:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 16,
+    "camera_name": "Camera 3",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.198:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 17,
+    "camera_name": "Camera 4",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.199:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 18,
+    "camera_name": "Camera 5",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.200:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 19,
+    "camera_name": "Camera 6",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.201:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 20,
+    "camera_name": "Camera 7",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.202:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 21,
+    "camera_name": "Camera 8",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.203:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 22,
+    "camera_name": "Camera 9",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.204:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 23,
+    "camera_name": "Camera 10",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.205:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 24,
+    "camera_name": "Camera 11",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.206:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 25,
+    "camera_name": "Camera 12",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.207:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 26,
+    "camera_name": "Camera 13",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.208:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 28,
+    "camera_name": "Camera 15",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.212:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 29,
+    "camera_name": "Camera 16",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.213:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 30,
+    "camera_name": "Camera 17",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.214:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 31,
+    "camera_name": "Camera 18",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.215:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 32,
+    "camera_name": "Camera 19",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.216:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 33,
+    "camera_name": "Camera 20",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.217:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 34,
+    "camera_name": "Camera 21",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.218:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 35,
+    "camera_name": "Camera 22",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.219:554/Streaming/Channels/101"
+  },
+  {
+    "camera_id": 37,
+    "camera_name": "Camera 24",
+    "rtsp_url": "rtsp://aiuser:G00gle$2030@10.10.2.222:554/Streaming/Channels/101"
+  }
+]

@@ -1,0 +1,38 @@
+# Virtual environment - OS-specific, always recreate from requirements.txt
+venv/
+.venv/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+
+# Secrets - never commit
+.env
+
+# Logs and local artefacts
+*.log
+media/
+
+# Model files - never commit to git
+# .pt  = PyTorch weights (large binary, ship separately via shared storage / S3)
+# .onnx = intermediate build artefact, not needed at runtime
+# .engine = TensorRT compiled binary, GPU-locked, auto-built on each server
+# .gpu = engine fingerprint sidecar, local to each machine
+models/*.pt
+models/*.onnx
+models/*.engine
+models/*.engine.gpu
+models/calib_int8/
+
+# Snapshots and live frames - runtime artefacts, not source
+snapshots/
+test_clips/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

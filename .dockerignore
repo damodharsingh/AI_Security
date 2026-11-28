@@ -1,0 +1,15 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Secrets are supplied at runtime via env_file, never baked into the image.
+.env
+
+.git/
+.gitignore
+.vscode/
+.idea/
+*.log
+README.md

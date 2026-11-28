@@ -1,0 +1,94 @@
+# =========================================================================
+# Baldota Enterprise AI Security Surveillance Platform
+# Python 3.11+ (verified on 3.11 and 3.14). Exact versions pinned with ==.
+#
+# Install on a fresh machine:
+#   python -m venv venv
+#   .\venv\Scripts\Activate.ps1      # Windows PowerShell
+#   source venv/bin/activate         # Linux / macOS
+#   python -m pip install --upgrade pip
+#   pip install -r requirements.txt
+#   python main.py
+#
+# NOTE: the whole dependency tree is pinned below (direct packages the code
+# imports, plus the transitive packages they pull in). Pinning everything is
+# what makes an install on another PC byte-for-byte reproducible instead of
+# "whatever the latest compatible version happens to be that day".
+#
+# ffmpeg is NOT a pip package. The optional live-view feature needs the ffmpeg
+# binary installed separately on the server:
+#   Windows : winget install Gyan.FFmpeg
+#   Linux   : sudo apt install ffmpeg
+# Then set FFMPEG_PATH in .env (or leave it as "ffmpeg" if it is on PATH).
+#
+# To add a package later: pip install <pkg>, then `pip show <pkg>` for its
+# version, add "<pkg>==x.y.z" here, and commit. Never hand-edit venv/.
+# =========================================================================
+
+# =========================================================================
+# DIRECT DEPENDENCIES  (packages imported directly by main.py)
+# =========================================================================
+
+# --- Web framework -------------------------------------------------------
+fastapi==0.141.1
+# uvicorn[standard] pulls the fast/optional extras (httptools, websockets,
+# watchfiles for --reload, etc.), all pinned in the transitive section below.
+uvicorn[standard]==0.52.4
+
+# --- Data validation / request models ------------------------------------
+# Imported directly (BaseModel, Field, ValidationError, model_validator).
+# FastAPI depends on it too, but it is a first-class dependency here.
+pydantic==2.13.4
+
+# --- PostgreSQL driver ---------------------------------------------------
+psycopg2-binary==2.9.12
+
+# --- Configuration (.env) ------------------------------------------------
+python-dotenv==1.2.3
+
+# --- BNest SSO HTTP calls (main.py) -------------------------------------
+requests==2.34.2
+
+# =========================================================================
+# TRANSITIVE DEPENDENCIES  (pulled in by the packages above; pinned so the
+# install is fully reproducible across machines)
+# =========================================================================
+
+# --- FastAPI / Starlette / Pydantic stack --------------------------------
+starlette==1.6.0
+pydantic-core==2.46.4
+annotated-types==0.8.0
+annotated-doc==0.0.5
+typing-extensions==4.16.0
+typing-inspection==0.4.4
+anyio==4.14.2
+sniffio==1.3.1
+idna==3.19
+
+# --- uvicorn[standard] extras --------------------------------------------
+click==8.5.0
+h11==0.16.0
+httptools==0.8.0
+websockets==17.1
+watchfiles==1.2.0
+python-multipart==0.0.32
+pyyaml==6.0.3
+
+# --- requests stack ------------------------------------------------------
+certifi==2026.7.22
+charset-normalizer==3.5.1
+urllib3==2.7.0
+
+# --- Daily Excel breach report (main.py) ---------------------------------
+# Pure-Python, installs on any supported Python including 3.14. Used by the
+# scheduled daily breach report in main.py.
+openpyxl==3.1.5
+
+# =========================================================================
+# NOTE: the AI detection worker (detector.py) has its OWN dependency file,
+# requirements-detector.txt, installed into a SEPARATE Python 3.12 venv on the
+# GPU box. Its stack (PyTorch + CUDA, ultralytics, OpenCV) is NOT installed
+# here, and must NOT be: PyTorch has no reliable CUDA wheels for Python 3.14,
+# so the worker runs on Python 3.11/3.12 where GPU wheels exist. The web tier
+# in this file stays on your current Python 3.14. See requirements-detector.txt.
+# =========================================================================

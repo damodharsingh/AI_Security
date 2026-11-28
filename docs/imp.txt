@@ -1,0 +1,41 @@
+=========================================================================
+ RECOMMENDED: ONE Python 3.11 venv for BOTH main.py and detector.py
+=========================================================================
+Python 3.11 has CUDA PyTorch wheels AND runs the web tier, so a single 3.11
+venv can run both processes. (Python 3.14 does NOT have reliable CUDA wheels,
+which is why the GPU worker needs 3.11 or 3.12.)
+
+1) Install Python 3.11 (once) from https://www.python.org/downloads/
+   Tick "Add to PATH", then confirm:  py -3.11 --version
+
+2) Create the venv and install everything into it:
+       py -3.11 -m venv venv
+       .\venv\Scripts\Activate.ps1
+       python -m pip install --upgrade pip
+       # CUDA PyTorch FIRST (cu124 matches recent A4500 / Blackwell drivers):
+       pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+       # confirm the GPU is seen (must print: True <your GPU name>):
+       python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+       # web tier + detection worker deps (order does not matter after torch):
+       pip install -r requirements.txt
+       pip install -r requirements-detector.txt
+
+3) Put the model weight files in the models\ folder (see models\README.md):
+       yolov8s.pt, ppe.pt, fire.pt, weapon.pt
+   (A missing file just disables that one feature; the rest keep running.)
+
+4) Run BOTH processes (two terminals, both with the same 3.11 venv activated):
+   Terminal A (web tier):
+       .\venv\Scripts\Activate.ps1
+       python main.py
+   Terminal B (detector):
+       .\venv\Scripts\Activate.ps1
+       python detector.py
+
+   (If you ever want to keep them apart, you can still use a second venv on
+    Python 3.11/3.12 for the detector - see requirements-detector.txt. But one
+    3.11 venv for both is the simplest and is fine.)
+
+5) Turn features on per camera from the web UI:
+   Live view page -> a camera tile -> "AI features" -> toggle features,
+   draw the coverage area, Save. The worker picks up changes within ~30s.
