@@ -421,3 +421,211 @@ Always pin exact versions with `==`. Never hand-edit anything inside `venv/`.
 - **MinIO / object storage** - snapshot and clip URLs are stored as given. Point
   the detection service at MinIO and it will work; this platform never stores
   raw media in the database.
+
+
+
+
+
+  # AI Security — Models & TensorRT Engine Guide
+
+This document describes the pretrained models used by the detection worker
+(`detector.py`), how each `.pt` weight file is converted into a TensorRT
+`.engine`, the full conversion procedure, and the batch-size settings that
+tie the two together.
+
+All weights load **offline** from the local models folder (`MODELS_DIR`,
+default `./models`). Nothing is downloaded at runtime once the files are in
+place. If a weight file is missing, only the features that need it are
+disabled — everything else keeps running.
+
+---
+
+## 1. Pretrained Models
+
+The worker deliberately shares models across features instead of loading one
+model per feature. One general COCO model powers three features at once, and
+theft/camera-tampering use classical computer vision with **no** neural model.
+
+| Key        | File                | Base model      | Precision source | Powers these features                               | Supplied |
+|------------|---------------------|-----------------|------------------|-----------------------------------------------------|----------|
+| `coco`     | `yolov8s.pt`        | YOLOv8s (COCO)  | official weights | Restricted-area, crowd, illegal parking             | auto-fetch or offline |
+| `ppe`      | `ppe.pt`            | YOLO (custom)   | trained          | PPE / no-helmet-no-vest detection                   | offline  |
+| `fire`     | `fire.pt`           | YOLO (custom)   | trained          | Fire / smoke                                        | offline  |
+| `weapon`   | `weapon.pt`         | YOLO (custom)   | trained          | Weapon detection                                    | offline  |
+| `accident` | `accident.pt`       | YOLO (custom)   | trained          | Vehicle collision (fused with motion heuristic)     | offline  |
+| `pose`     | `yolo11m-pose.pt`   | YOLO11m-pose    | official weights | Abnormal activity (pose / action)                   | auto-fetch or offline |
+| `face`     | `face.pt`           | YOLO (custom)   | trained          | Face crop of a person in an activity                | offline  |
+| `action`   | `action.pt`         | skeleton-action | optional         | Optional upgrade over the built-in motion heuristic | optional |
+
+Notes:
+- **Auto-fetch models** (`coco`, `pose`) are small, ubiquitous official YOLO
+  weights that Ultralytics will download by name if the local file is absent.
+  Every other model must be supplied offline.
+- **Theft** uses classical region-change detection (no model).
+- **Camera tampering** is always-on classical CV (dark/uniform/blur/scene-diff),
+  not affected by any model or FPS scheduling.
+- Model filenames can be overridden per-model in `.env`
+  (`MODEL_COCO`, `MODEL_PPE`, `MODEL_FIRE`, `MODEL_WEAPON`, `MODEL_ACCIDENT`,
+  `MODEL_POSE`, `MODEL_FACE`, `MODEL_ACTION`).
+
+### Model load priority
+
+For each model the worker loads the fastest available form and falls back
+transparently on any error:
+
+```
+INT8 engine  (<name>_int8.engine)   ← only when DETECTOR_USE_INT8=true
+    ↓ fallback
+FP16 engine  (<name>.engine)
+    ↓ fallback
+PyTorch      (<name>.pt)             ← always the last resort
+```
+
+A `.engine` is roughly **2–4× faster** and uses **~2–3× less VRAM** than the
+`.pt`. Engines are pinned to the exact GPU / driver / TensorRT / CUDA they were
+built on, so a stale or wrong-box engine silently falls back to the `.pt` and
+never kills detection.
+
+---
+
+## 2. Converting `.pt` → `.engine`
+
+Conversion is done by `tools/export_engines.py`, which wraps Ultralytics'
+`model.export(format="engine", ...)`. It supports two precision modes.
+
+### FP16 (default)
+- `half=True`
+- ~2–4× faster than `.pt`, roughly halves VRAM.
+- Output: `<name>.engine`
+
+### INT8 (`--int8`)
+- `int8=True` (post-training quantization).
+- Further halves VRAM vs FP16, but costs ~4–6 mAP points.
+- Requires calibration data (see below).
+- Output: `<name>_int8.engine` (kept separate so it never clobbers the FP16 engine).
+
+### INT8 calibration
+INT8 export first builds a small calibration dataset: it samples representative
+frames from `snapshots/` (default 300 images, grouped by event type), copies
+them into `models/calib_int8/images`, writes empty label files and a minimal
+`calib.yaml`, then hands that YAML to the Ultralytics INT8 calibrator.
+
+### Workspace control — the main VRAM lever
+`--workspace N` caps TensorRT's scratch buffer at **N MB per model**. Without it,
+engines allocate as much as they want (weapon alone can take ~4 GB).
+
+| `--workspace` | Effect                                   | Speed cost       |
+|---------------|------------------------------------------|------------------|
+| (none/default)| auto, no limit, full speed               | baseline         |
+| `4096`        | safe, nearly full speed                  | ~0               |
+| `2048`        | saves ~4 GB                              | ~5% slower       |
+| `1024`        | 4-model VRAM ~11.5 GB → ~4.2 GB (≈64%)   | ~10–20% slower (sweet spot) |
+| `512`         | saves ~9.4 GB                            | ~20–30% slower   |
+| `256`         | saves ~10.5 GB                           | noticeably slower|
+
+---
+
+## 3. Full Conversion Procedure
+
+Run on the **GPU box**, in the detector virtual environment (Python 3.11/3.12
+with CUDA PyTorch installed — see `requirements-detector.txt`).
+
+```powershell
+# 0) Activate the detector venv and confirm the GPU is visible
+.\venv-detector\Scripts\Activate.ps1
+python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+#    must print:  True <your GPU name>
+
+# 1) Export ALL active models as FP16 engines (default)
+python tools/export_engines.py
+
+# 2) Export all models, VRAM-reduced (recommended sweet spot)
+python tools/export_engines.py --workspace 1024
+
+# 3) Export ONE model only
+python tools/export_engines.py yolov8s.pt --workspace 1024
+
+# 4) INT8 engines (lowest VRAM) with a small workspace
+python tools/export_engines.py --int8 --workspace 512
+
+# 5) Rebuild engines that already exist
+python tools/export_engines.py --force
+
+# 6) Larger batch for 70+ cameras (see section 4)
+python tools/export_engines.py --batch 16
+```
+
+The script prints a summary per model (`EXPORT` / `OK` / `SKIP` / `FAIL`).
+Existing engines are skipped unless `--force` is given. FP16 engines are backed
+up before an INT8 export and restored afterward, so one command never destroys
+the other precision.
+
+After conversion:
+- FP16 engines (`<name>.engine`) are picked up automatically by the worker.
+- INT8 engines (`<name>_int8.engine`) are used **only** if you set
+  `DETECTOR_USE_INT8=true` in `.env`.
+- **Rebuild the engines whenever the GPU, driver, TensorRT, or CUDA version
+  changes.** Engines are not portable across hardware/driver changes.
+
+---
+
+## 4. Batch Size
+
+Batch size appears in **two** places and the two **must agree**.
+
+### a) Engine max batch (build time) — `--batch`
+`tools/export_engines.py --batch N` sets the **maximum** batch the engine will
+accept. Default is **8**. Use **16** for large deployments (70+ cameras).
+The engine rejects any forward pass larger than this value.
+
+```powershell
+python tools/export_engines.py --batch 16
+```
+
+### b) Runtime batch chunk — `DETECTOR_BATCH_CHUNK`
+`detector.py` batches every camera that needs a given model into **one** forward
+pass, split into chunks of `DETECTOR_BATCH_CHUNK` frames (default **8**). This
+chunk size:
+- bounds peak VRAM (the dominant cost at scale), and
+- **must be ≤ the engine's max batch** from step (a).
+
+If you raise the engine batch, set the matching value in `.env`:
+
+```dotenv
+DETECTOR_BATCH_CHUNK=16
+```
+
+> ⚠️ **Keep them in sync.** If `DETECTOR_BATCH_CHUNK` exceeds the engine's built
+> `--batch`, the engine rejects the larger batch. Re-export the engines with the
+> same `--batch` whenever you raise the chunk size.
+
+### Default (recommended for typical deployments)
+| Setting                 | Value | Where                     |
+|-------------------------|-------|---------------------------|
+| Engine max batch        | `8`   | `export_engines.py --batch` |
+| Runtime batch chunk     | `8`   | `.env DETECTOR_BATCH_CHUNK` |
+
+### Large deployment (70+ cameras)
+| Setting                 | Value | Where                     |
+|-------------------------|-------|---------------------------|
+| Engine max batch        | `16`  | `export_engines.py --batch 16` |
+| Runtime batch chunk     | `16`  | `.env DETECTOR_BATCH_CHUNK=16` |
+
+Other related runtime knobs (all in `.env`): `DETECTOR_FPS` (frames analysed
+per second per camera, default 4), `DETECTOR_IMG_SIZE` (inference size, default
+640), `DETECTOR_DEVICE` (e.g. `cuda:0`), and `DETECTOR_USE_INT8` (prefer INT8
+engines).
+
+---
+
+## 5. Quick Reference
+
+```text
+Weights folder : ./models  (MODELS_DIR)
+Load order     : INT8 engine → FP16 engine → .pt  (fallback is automatic)
+Build engines  : python tools/export_engines.py [--int8] [--workspace MB] [--batch N] [--force]
+Default batch  : 8   (engine --batch AND DETECTOR_BATCH_CHUNK)
+Large (70+ cams): 16 (both must match)
+Rebuild engines when GPU / driver / TensorRT / CUDA changes.
+```
+
